@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Our year</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400&family=Jost:wght@300;400&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f3eee4;--ink:#5a0f1c}*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font:300 19px/1.5 Jost,system-ui,sans-serif;display:grid;align-content:center;padding:32px max(4.4vw,20px)}
+h1{font:400 clamp(72px,17vw,250px)/.9 "Bodoni Moda",Didot,serif;letter-spacing:-.05em;margin:0 0 clamp(28px,6dvh,64px) -.03em}
+form{display:grid;gap:26px;width:100%;max-width:420px}form[hidden]{display:none}
+input{font:inherit;color:inherit;width:100%;border:0;border-bottom:1px solid;border-radius:0;background:none;padding:10px 0;min-height:48px;outline-offset:5px}
+button{font:400 20px Jost,system-ui,sans-serif;background:var(--ink);color:var(--bg);border:0;border-radius:0;min-height:54px;cursor:pointer}button:disabled{opacity:.6}p{margin:0;max-width:420px}
+</style>
+</head>
+<body>
+<main><h1>Our Year</h1>
+<form id="f" hidden><label>Access key<input type="password" id="k" autocomplete="current-password" required></label><button id="b">Open</button></form>
+<p id="m" role="alert"></p></main>
+<script>
+{
+  // This page holds nothing but the door. Everything else is in a private repository,
+  // which GitHub opens only for an access key. The key stays in this browser.
+  const APP = 'https://api.github.com/repos/Olyunyaa/our-year-private/contents/app.html', KEY = 'ouryear.key', $ = i => document.getElementById(i);
+  const saved = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
+  const ask = t => { $('f').hidden = false; $('b').disabled = false; $('m').textContent = t || ''; $('k').focus(); };
+  async function open(key) {
+    let r; try { r = await fetch(APP, { cache: 'no-store', headers: { authorization: 'Bearer ' + key, accept: 'application/vnd.github.raw+json' } }); }
+    catch { return ask('No connection. Try again.'); }
+    if (r.status === 401 || r.status === 404) { try { localStorage.removeItem(KEY); } catch {} return ask(r.status === 401 ? 'This key does not work. Copy the whole key and try again.' : 'This key has no access to our pages.'); }
+    if (!r.ok) return ask('GitHub is not answering right now. Try again in a few minutes.');
+    const page = await r.text();
+    try { localStorage.setItem(KEY, key); } catch { return ask('This browser does not let the page remember the key. Turn off private browsing.'); }
+    document.open(); document.write(page); document.close();
+  }
+  $('f').addEventListener('submit', v => { v.preventDefault(); const k = $('k').value.replace(/\s+/g, ''); if (!/^[\x21-\x7e]+$/.test(k)) return ask('This key does not work. Copy the whole key and try again.'); $('b').disabled = true; $('m').textContent = 'Opening…'; open(k); });
+  if (saved()) { $('m').textContent = 'Opening…'; open(saved()); } else ask();
+}
+</script>
+</body>
+</html>
