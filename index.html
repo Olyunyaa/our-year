@@ -18,25 +18,34 @@ button{font:400 20px Jost,system-ui,sans-serif;background:var(--ink);color:var(-
 </head>
 <body>
 <main><h1>Our Year</h1>
-<form id="f" hidden><label>Access key<input type="password" id="k" autocomplete="current-password" required></label><button id="b">Open</button></form>
+<form id="f" hidden><label>Password<input type="password" id="k" autocomplete="current-password" required></label><button id="b">Open</button></form>
 <p id="m" role="alert"></p></main>
 <script>
 {
   // This page holds nothing but the door. Everything else is in a private repository,
-  // which GitHub opens only for an access key. The key stays in this browser.
+  // which GitHub opens only with a key. key.json is that key, locked with the password.
   const APP = 'https://api.github.com/repos/Olyunyaa/our-year-private/contents/app.html', KEY = 'ouryear.key', $ = i => document.getElementById(i);
   const saved = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
   const ask = t => { $('f').hidden = false; $('b').disabled = false; $('m').textContent = t || ''; $('k').focus(); };
-  async function open(key) {
+  async function unlock(password) {
+    const r = await fetch('key.json', { cache: 'no-store' }); if (r.status === 404) throw 'The password has not been set yet.'; if (!r.ok) throw 'No connection. Try again.';
+    const j = await r.json(), un = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
+    const k = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: un(j.salt), iterations: j.rounds }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: un(j.iv) }, k, un(j.locked))); } catch { throw 'That is not the password. Try again.'; }
+  }
+  async function open(key, typed) {
     let r; try { r = await fetch(APP, { cache: 'no-store', headers: { authorization: 'Bearer ' + key, accept: 'application/vnd.github.raw+json' } }); }
     catch { return ask('No connection. Try again.'); }
-    if (r.status === 401 || r.status === 404) { try { localStorage.removeItem(KEY); } catch {} return ask(r.status === 401 ? 'This key does not work. Copy the whole key and try again.' : 'This key has no access to our pages.'); }
+    if (r.status === 401 || r.status === 404) { try { localStorage.removeItem(KEY); } catch {} return ask(typed ? 'The password is right, but the key behind it no longer works. It needs a new key.' : ''); }
     if (!r.ok) return ask('GitHub is not answering right now. Try again in a few minutes.');
     const page = await r.text();
-    try { localStorage.setItem(KEY, key); } catch { return ask('This browser does not let the page remember the key. Turn off private browsing.'); }
+    try { localStorage.setItem(KEY, key); } catch { return ask('This browser does not let the page remember you. Turn off private browsing.'); }
     document.open(); document.write(page); document.close();
   }
-  $('f').addEventListener('submit', v => { v.preventDefault(); const k = $('k').value.replace(/\s+/g, ''); if (!/^[\x21-\x7e]+$/.test(k)) return ask('This key does not work. Copy the whole key and try again.'); $('b').disabled = true; $('m').textContent = 'Opening…'; open(k); });
+  $('f').addEventListener('submit', async v => { v.preventDefault(); $('b').disabled = true; $('m').textContent = 'Opening…';
+    let key; try { key = await unlock($('k').value.trim()); } catch (x) { ask(typeof x === 'string' ? x : 'No connection. Try again.'); return $('k').select(); }
+    open(key, true); });
   if (saved()) { $('m').textContent = 'Opening…'; open(saved()); } else ask();
 }
 </script>
